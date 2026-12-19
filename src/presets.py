@@ -62,7 +62,7 @@ def get_slot_info(
     sessions: list[str] | None = None,
 ) -> dict[str, Any]:
     """Konversi indeks warna (0-based) menjadi informasi Hari, Sesi, dan Label Slot."""
-    active_days = [d.strip() for d in (days or DEFAULT_DAYS) if d.strip()] or DEFAULT_DAYS
+    active_days = list(dict.fromkeys(d.strip() for d in (days or DEFAULT_DAYS) if d.strip())) or DEFAULT_DAYS
     active_sessions = [s.strip() for s in (sessions or DEFAULT_SESSIONS) if s.strip()] or DEFAULT_SESSIONS
 
     sessions_per_day = len(active_sessions)

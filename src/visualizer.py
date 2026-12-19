@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import math
 import textwrap
@@ -64,8 +65,8 @@ def _wrap_node_label(name: str, width: int = 15) -> str:
     """Bungkus label panjang menjadi maksimal 2 baris agar rapi di kanvas graf."""
     wrapped = textwrap.wrap(name, width=width)
     if len(wrapped) <= 2:
-        return "<br>".join(wrapped)
-    return f"{wrapped[0]}<br>{wrapped[1][: max(1, width - 1)]}…"
+        return "<br>".join(html.escape(line) for line in wrapped)
+    return f"{html.escape(wrapped[0])}<br>{html.escape(wrapped[1][: max(1, width - 1)])}…"
 
 
 def create_plotly_graph(
@@ -270,12 +271,12 @@ def create_plotly_graph(
         node_labels.append(_wrap_node_label(node))
 
         hover_html = (
-            f"<b>{node}</b><br>"
-            f"Kategori: {category}<br>"
+            f"<b>{html.escape(str(node))}</b><br>"
+            f"Kategori: {html.escape(str(category))}<br>"
             f"Jumlah Konflik (Degree): <b>{degree}</b><br>"
-            f"Tetangga: {neighbors_str}<br>"
-            f"Slot Waktu: <b>{slot_text}</b><br>"
-            f"Status: {status_text}"
+            f"Tetangga: {html.escape(neighbors_str)}<br>"
+            f"Slot Waktu: <b>{html.escape(slot_text)}</b><br>"
+            f"Status: {html.escape(status_text)}"
         )
         node_hovers.append(hover_html)
 
@@ -597,7 +598,7 @@ def create_comparison_chart(
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#F8FAFC",
         yaxis=dict(
-            title="Jumlah Slot Waktu (Chromatic Number)",
+            title="Jumlah Slot Waktu (Warna Digunakan)",
             dtick=1,
             range=[0, max_y + 1.4],
             gridcolor="#E2E8F0",

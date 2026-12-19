@@ -253,3 +253,60 @@ def test_visualizers_smoke() -> None:
 
     comp_fig = create_comparison_chart(compare_algorithms(graph))
     assert len(comp_fig.data) == 1
+    assert "Warna Digunakan" in comp_fig.layout.yaxis.title.text
+
+
+def test_duplicate_days_deduplicated_and_plotly_escapes_html() -> None:
+    """Hari duplikat tidak menimpa slot dan label/tooltip Plotly aman dari karakter HTML."""
+    slot_0 = get_slot_label(0, days=["Senin", "Senin"], sessions=["08.00"])
+    slot_1 = get_slot_label(1, days=["Senin", "Senin"], sessions=["08.00"])
+    assert slot_0.startswith("Senin")
+    assert slot_1.startswith("Hari ke-2")
+
+    graph = build_conflict_graph(
+        [{"name": "<Script> & A", "category": "Cat <1>", "conflicts": []}]
+    )
+    fig = create_plotly_graph(graph=graph, coloring_snapshot={"<Script> & A": 0})
+    node_trace = next(t for t in fig.data if getattr(t, "hovertext", None))
+    assert "&lt;Script&gt; &amp; A" in node_trace.hovertext[0]
+    assert "&lt;1&gt;" in node_trace.hovertext[0]
+
+
+def test_streamlit_app_regressions() -> None:
+    """Verifikasi alur UI Streamlit tidak crash (Auto-Play, reset jadwal, regex search, sync edit manual)."""
+    from streamlit.testing.v1 import AppTest
+
+    app_path = str(Path(__file__).resolve().parents[1] / "app.py")
+
+    # 1. Auto-Play dari kondisi awal (sim_step == total_steps) & hentikan kembali
+    at = AppTest.from_file(app_path, default_timeout=15)
+    at.run()
+    assert not at.exception
+    btn_ap = [b for b in at.button if b.key == "btn_sim_autoplay"][0]
+    btn_ap.click().run()
+    assert not at.exception
+    assert at.session_state["auto_play"] is True
+    btn_ap = [b for b in at.button if b.key == "btn_sim_autoplay"][0]
+    btn_ap.click().run()
+    assert not at.exception
+    assert at.session_state["auto_play"] is False
+
+    # 2. Tombol Kembalikan Jadwal Default di sidebar
+    btn_reset = [b for b in at.sidebar.button if b.key == "btn_reset_schedule_cfg"][0]
+    btn_reset.click().run()
+    assert not at.exception
+
+    # 3. Pencarian dengan karakter khusus regex seperti '('
+    search_in = [t for t in at.text_input if t.key == "schedule_search"][0]
+    search_in.input("(3 SKS").run()
+    assert not at.exception
+
+    # 4. Sinkronisasi multiselect konflik di Edit Manual setelah menambah kegiatan baru
+    at.sidebar.radio[0].set_value("Edit Manual").run()
+    assert not at.exception
+    [t for t in at.sidebar.text_input if t.key == "manual_new_name"][0].input("Komputasi Statistik").run()
+    [m for m in at.sidebar.multiselect if m.key == "manual_new_conflicts"][0].select("Matematika Diskrit").run()
+    [b for b in at.sidebar.button if b.key == "btn_add_manual"][0].click().run()
+    assert not at.exception
+    ms_edit = [m for m in at.sidebar.multiselect if (m.key or "").startswith("edit_confs_Matematika Diskrit_")][0]
+    assert "Komputasi Statistik" in ms_edit.value

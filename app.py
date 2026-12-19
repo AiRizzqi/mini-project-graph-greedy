@@ -356,6 +356,8 @@ def init_session_state() -> None:
         st.session_state["manual_items"] = get_preset_items("eas_kecil")
     if "manual_feedback" not in st.session_state:
         st.session_state["manual_feedback"] = None
+    if "manual_edit_rev" not in st.session_state:
+        st.session_state["manual_edit_rev"] = 0
     if "uploaded_items" not in st.session_state:
         st.session_state["uploaded_items"] = None
     if "uploaded_filename" not in st.session_state:
@@ -375,9 +377,9 @@ def init_session_state() -> None:
 
 
 def parse_days_and_sessions() -> tuple[list[str], list[str]]:
-    """Ambil daftar hari dan sesi yang valid dari pengaturan sidebar."""
+    """Ambil daftar hari unik dan sesi yang valid dari pengaturan sidebar."""
     raw_days = st.session_state.get("days_text", ", ".join(DEFAULT_DAYS))
-    days = [d.strip() for d in raw_days.split(",") if d.strip()] or list(DEFAULT_DAYS)
+    days = list(dict.fromkeys(d.strip() for d in raw_days.split(",") if d.strip())) or list(DEFAULT_DAYS)
 
     raw_sessions = st.session_state.get("sessions_text", "\n".join(DEFAULT_SESSIONS))
     sessions = [s.strip() for s in raw_sessions.splitlines() if s.strip()] or list(DEFAULT_SESSIONS)
@@ -425,7 +427,14 @@ def _handle_add_manual_item() -> None:
     st.session_state["manual_new_name"] = ""
     st.session_state["manual_new_cat"] = "Semester 3"
     st.session_state["manual_new_conflicts"] = []
+    st.session_state["manual_edit_rev"] = st.session_state.get("manual_edit_rev", 0) + 1
     st.session_state["manual_feedback"] = ("success", f"'{clean_name}' berhasil ditambahkan.")
+
+
+def _handle_reset_schedule_cfg() -> None:
+    """Callback aman untuk mengembalikan daftar hari dan sesi ke konfigurasi bawaan."""
+    st.session_state["days_text"] = ", ".join(DEFAULT_DAYS)
+    st.session_state["sessions_text"] = "\n".join(DEFAULT_SESSIONS)
 
 
 def _handle_shuffle_manual_items() -> None:
@@ -521,11 +530,12 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                     other_names = [n for n in all_names if n != target_name]
                     current_confs = [c for c in target_obj.get("conflicts", []) if c in other_names]
 
+                    edit_rev = st.session_state.get("manual_edit_rev", 0)
                     updated_confs = st.multiselect(
                         "Daftar Konflik",
                         options=other_names,
                         default=current_confs,
-                        key=f"edit_confs_{target_name}",
+                        key=f"edit_confs_{target_name}_{edit_rev}",
                     )
                     col_save, col_del = st.columns(2)
                     with col_save:
@@ -539,6 +549,7 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                                         it["conflicts"].append(target_name)
                                 else:
                                     it["conflicts"] = [c for c in it["conflicts"] if c != target_name]
+                            st.session_state["manual_edit_rev"] = edit_rev + 1
                             st.session_state["manual_feedback"] = ("success", "Konflik berhasil diperbarui.")
                             st.rerun()
                     with col_del:
@@ -552,6 +563,7 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                                 for it in current_items
                                 if it["name"] != target_name
                             ]
+                            st.session_state["manual_edit_rev"] = edit_rev + 1
                             st.session_state["manual_feedback"] = ("success", f"'{target_name}' dihapus.")
                             st.rerun()
 
@@ -572,6 +584,7 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                 )
                 if st.button("Muat Preset ke Editor Manual", width="stretch", key="btn_reload_manual"):
                     st.session_state["manual_items"] = get_preset_items(reload_preset)
+                    st.session_state["manual_edit_rev"] = st.session_state.get("manual_edit_rev", 0) + 1
                     st.rerun()
 
             active_items = st.session_state["manual_items"]
@@ -659,10 +672,12 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                 height=105,
                 help="Jika kebutuhan slot melebihi daftar ini, label otomatis dibuat sebagai 'Hari ke-N Sesi M'.",
             )
-            if st.button("Kembalikan Jadwal Default", width="stretch", key="btn_reset_schedule_cfg"):
-                st.session_state["days_text"] = ", ".join(DEFAULT_DAYS)
-                st.session_state["sessions_text"] = "\n".join(DEFAULT_SESSIONS)
-                st.rerun()
+            st.button(
+                "Kembalikan Jadwal Default",
+                width="stretch",
+                key="btn_reset_schedule_cfg",
+                on_click=_handle_reset_schedule_cfg,
+            )
 
         days, sessions = parse_days_and_sessions()
 
@@ -791,10 +806,10 @@ def _render_simulation_body(
             if next_val >= total_steps:
                 # Selesai di langkah terakhir -> hentikan timer pada siklus berikutnya
                 st.session_state["auto_play"] = False
-                st.rerun()
+                st.rerun(scope="app")
         else:
             st.session_state["auto_play"] = False
-            st.rerun()
+            st.rerun(scope="app")
 
     top_left, top_right = st.columns([2, 1])
     with top_left:
@@ -922,6 +937,15 @@ def _render_simulation_body(
                 key="btn_sim_reset",
             )
 
+        def _toggle_autoplay() -> None:
+            if bool(st.session_state.get("auto_play", False)):
+                st.session_state["auto_play"] = False
+            else:
+                if int(st.session_state["sim_step"]) >= total_steps:
+                    st.session_state["sim_step"] = 0
+                    st.session_state["sim_step_slider"] = 0
+                st.session_state["auto_play"] = True
+
         is_playing = bool(st.session_state.get("auto_play", False))
         play_label = "⏹️ Hentikan Auto-Play" if is_playing else "▶️ Auto-Play Simulasi"
         if st.button(
@@ -930,15 +954,9 @@ def _render_simulation_body(
             disabled=(total_steps == 0),
             width="stretch",
             key="btn_sim_autoplay",
+            on_click=_toggle_autoplay,
         ):
-            if is_playing:
-                st.session_state["auto_play"] = False
-            else:
-                if int(st.session_state["sim_step"]) >= total_steps:
-                    st.session_state["sim_step"] = 0
-                    st.session_state["sim_step_slider"] = 0
-                st.session_state["auto_play"] = True
-            st.rerun()
+            st.rerun(scope="app")
 
         render_step_narrative_card(
             step_num=current_step,
@@ -1268,9 +1286,9 @@ def main() -> None:
         if search_query.strip():
             q = search_query.strip().lower()
             filtered_df = filtered_df[
-                filtered_df["Nama Kegiatan"].str.lower().str.contains(q, na=False)
-                | filtered_df["Kategori"].str.lower().str.contains(q, na=False)
-                | filtered_df["Hari"].str.lower().str.contains(q, na=False)
+                filtered_df["Nama Kegiatan"].str.lower().str.contains(q, na=False, regex=False)
+                | filtered_df["Kategori"].str.lower().str.contains(q, na=False, regex=False)
+                | filtered_df["Hari"].str.lower().str.contains(q, na=False, regex=False)
             ]
 
         # Tombol Export CSV & Excel berwarna (di-cache agar ringan)

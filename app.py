@@ -71,27 +71,27 @@ st.set_page_config(
 CUSTOM_CSS = """
 <style>
     .block-container {
-        padding-top: 1.35rem;
-        padding-bottom: 2.2rem;
+        padding-top: 1.0rem;
+        padding-bottom: 2.0rem;
         max-width: 1440px;
     }
 
     .hero-banner {
         background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
         border: 1px solid #DBEAFE;
-        border-radius: 14px;
-        padding: 1.1rem 1.35rem;
-        margin-bottom: 1.05rem;
+        border-radius: 12px;
+        padding: 0.78rem 1.15rem;
+        margin-bottom: 0.75rem;
     }
     .hero-title {
-        font-size: 1.5rem;
+        font-size: 1.32rem;
         font-weight: 700;
         color: #0F172A;
-        margin: 0 0 0.28rem 0;
+        margin: 0 0 0.18rem 0;
         line-height: 1.25;
     }
     .hero-subtitle {
-        font-size: 0.92rem;
+        font-size: 0.86rem;
         color: #475569;
         margin: 0;
     }
@@ -286,6 +286,12 @@ CUSTOM_CSS = """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
+def render_clean_html(raw_html: str) -> None:
+    """Render HTML tanpa indentasi/baris kosong agar Markdown tidak mengubah tag menjadi blok kode."""
+    compact = "\n".join(line.strip() for line in raw_html.splitlines() if line.strip())
+    st.markdown(compact, unsafe_allow_html=True)
+
+
 # =============================================================================
 # FUNGSI CACHING (MENCEGAH KOMPUTASI BERULANG SAAT INTERAKSI / AUTO-PLAY)
 # =============================================================================
@@ -449,6 +455,13 @@ def _handle_shuffle_manual_items() -> None:
         )
 
 
+def _handle_load_padat_preset() -> None:
+    """Callback pintas untuk langsung memuat preset Padat (16 MK) dari Tab Perbandingan."""
+    st.session_state["data_source_mode"] = "Dataset Preset"
+    st.session_state["active_preset_id"] = "eas_padat"
+    st.session_state["preset_selector"] = "eas_padat"
+
+
 def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[str], list[str]]:
     """Render sidebar dan kembalikan konfigurasi aktif."""
     with st.sidebar:
@@ -495,7 +508,7 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                     st.info(msg)
                 st.session_state["manual_feedback"] = None
 
-            with st.expander("➕ Tambah Kegiatan Baru", expanded=True):
+            with st.expander("➕ Tambah Kegiatan Baru", expanded=False):
                 existing_names = [it["name"] for it in st.session_state["manual_items"]]
                 if "manual_new_cat" not in st.session_state:
                     st.session_state["manual_new_cat"] = "Semester 3"
@@ -683,7 +696,7 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
 
         # 5. Footer Identitas Proyek (NRP & Prodi Sains Data ITS)
         with st.expander("🎓 Identitas Proyek", expanded=False):
-            st.markdown(
+            render_clean_html(
                 f"""
                 <div class="identity-box">
                     <strong>Nama:</strong> {html.escape(PROJECT_IDENTITY['nama'])}<br>
@@ -691,8 +704,7 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                     <strong>Mata Kuliah:</strong> {html.escape(PROJECT_IDENTITY['mata_kuliah'])}<br>
                     <strong>Prodi:</strong> {html.escape(PROJECT_IDENTITY['prodi'])}
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
 
     return active_items, dataset_label, selected_algo, max_per_slot, days, sessions
@@ -715,7 +727,7 @@ def render_step_narrative_card(
         return
 
     if step_num <= 0:
-        st.markdown(
+        render_clean_html(
             f"""
             <div class="step-card" style="border-left-color: #64748B;">
                 <span class="step-badge" style="background: #64748B;">Langkah 0 / {total_steps} · Kondisi Awal</span>
@@ -726,8 +738,7 @@ def render_step_narrative_card(
                     <strong>{html.escape(algo_name)}</strong> menetapkan slot waktu langkah demi langkah.
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
         return
 
@@ -762,7 +773,7 @@ def render_step_narrative_card(
 
     neighbors_str = ", ".join(step_data["neighbors"]) if step_data["neighbors"] else "Tidak ada"
 
-    st.markdown(
+    render_clean_html(
         f"""
         <div class="step-card" style="border-left-color: {c_style['fill']};">
             <span class="step-badge" style="background: {c_style['fill']};">
@@ -781,8 +792,7 @@ def render_step_narrative_card(
                 <strong>Tetangga Konflik:</strong> {html.escape(neighbors_str)}
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
 
@@ -864,10 +874,7 @@ def _render_simulation_body(
                     sessions=sessions,
                     height="560px",
                 )
-                if hasattr(st, "iframe"):
-                    st.iframe(pyvis_html, height=580)
-                else:
-                    components.html(pyvis_html, height=580, scrolling=False)
+                components.html(pyvis_html, height=580, scrolling=False)
 
     with col_ctrl:
         st.markdown("#### 🎛️ Kontrol Simulasi")
@@ -910,6 +917,7 @@ def _render_simulation_body(
                 on_change=_on_slider_change,
                 help="Geser untuk meninjau keputusan pewarnaan di setiap langkah tanpa reload halaman.",
             )
+            st.progress(current_step / total_steps if total_steps > 0 else 0.0)
 
         b1, b2, b3 = st.columns(3)
         with b1:
@@ -984,6 +992,24 @@ def _render_simulation_body(
         else:
             st.info("Belum ada langkah simulasi.")
 
+    with st.expander("🧮 Representasi Matematis Graf (Adjacency Matrix & Degree Sequence)", expanded=False):
+        nodes = list(graph.nodes())
+        if nodes:
+            deg_seq = sorted((graph.degree(n) for n in nodes), reverse=True)
+            st.caption(
+                f"**Degree Sequence (menurun):** `{deg_seq}` · "
+                f"**Derajat Maksimum (Δ):** `{max(deg_seq)}` · "
+                f"**Rata-rata Derajat:** `{(sum(deg_seq) / len(deg_seq)):.2f}`"
+            )
+            adj_df = pd.DataFrame(
+                [[1 if graph.has_edge(u, v) else 0 for v in nodes] for u in nodes],
+                index=nodes,
+                columns=nodes,
+            )
+            st.dataframe(adj_df, width="stretch")
+        else:
+            st.info("Belum ada vertex pada graf.")
+
 
 @st.fragment
 def simulation_fragment_idle(
@@ -1050,36 +1076,34 @@ def render_calendar_grid_html(
                 s_idx, items_in_slot = grid_data[(d, sess)]
                 c_style = get_color_style(s_idx)
                 border_soft = hex_to_rgba(c_style["border"], 0.28)
-                cards_html = []
-                for it in items_in_slot:
-                    cards_html.append(
-                        f"""
-                        <div class="cal-item-card" style="border-left-color: {c_style['fill']};">
-                            <div class="cal-item-name">{html.escape(it['name'])}</div>
-                            <div class="cal-item-meta">{html.escape(it['category'])} · {it['degree']} konflik</div>
-                        </div>
-                        """
-                    )
-                cell_content = f"""
-                <div class="cal-slot-box" style="background:{c_style['bg']}; border-color:{border_soft};">
-                    <span class="cal-slot-tag" style="background:{c_style['fill']};">Slot {s_idx + 1} · {len(items_in_slot)} kegiatan</span>
-                    {''.join(cards_html)}
-                </div>
-                """
+                cards_html = [
+                    f'<div class="cal-item-card" style="border-left-color: {c_style["fill"]};">'
+                    f'<div class="cal-item-name">{html.escape(it["name"])}</div>'
+                    f'<div class="cal-item-meta">{html.escape(it["category"])} · {it["degree"]} konflik</div>'
+                    f"</div>"
+                    for it in items_in_slot
+                ]
+                cell_content = (
+                    f'<div class="cal-slot-box" style="background:{c_style["bg"]}; border-color:{border_soft};">'
+                    f'<span class="cal-slot-tag" style="background:{c_style["fill"]};">'
+                    f"Slot {s_idx + 1} · {len(items_in_slot)} kegiatan</span>"
+                    f"{''.join(cards_html)}"
+                    f"</div>"
+                )
                 cells.append(f"<td>{cell_content}</td>")
             else:
                 cells.append('<td><div class="cal-empty">—</div></td>')
         body_rows.append("<tr>" + "".join(cells) + "</tr>")
 
-    table_html = f"""
-    <div class="cal-table-wrap">
-        <table class="cal-table">
-            <thead><tr>{headers_html}</tr></thead>
-            <tbody>{''.join(body_rows)}</tbody>
-        </table>
-    </div>
-    """
-    st.markdown(table_html, unsafe_allow_html=True)
+    table_html = (
+        '<div class="cal-table-wrap">'
+        '<table class="cal-table">'
+        f"<thead><tr>{headers_html}</tr></thead>"
+        f"<tbody>{''.join(body_rows)}</tbody>"
+        "</table>"
+        "</div>"
+    )
+    render_clean_html(table_html)
 
 
 def style_schedule_dataframe(filtered_df: pd.DataFrame) -> Any:
@@ -1154,26 +1178,25 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # HEADER & 4 KARTU KPI
     # -------------------------------------------------------------------------
-    cap_badge = f"Batas Ruangan: Maks {max_per_slot}/slot" if max_per_slot else "Kapasitas Ruangan: Bebas"
-    valid_badge_text = "0 Bentrok — Valid" if metrics["is_valid"] else f"{metrics['conflict_count']} Bentrok"
-    st.markdown(
+    pills_html = [
+        f'<span class="info-pill primary">📂 {html.escape(dataset_label)}</span>',
+        f'<span class="info-pill">⚡ {html.escape(result["algorithm"])}</span>',
+    ]
+    if max_per_slot:
+        pills_html.append(f'<span class="info-pill">🏫 Batas Ruangan: Maks {max_per_slot}/slot</span>')
+
+    render_clean_html(
         f"""
         <div class="hero-banner">
-            <div class="hero-title">Sistem Penjadwalan Cerdas Berbasis Algoritma Graph Greedy</div>
+            <div class="hero-title">Sistem Penjadwalan Cerdas — Algoritma Graph Greedy</div>
             <p class="hero-subtitle">
-                Pemodelan jadwal bebas bentrok menggunakan <em>Graph Coloring</em> untuk studi kasus
-                <strong>Kurikulum 2023–2028 S1 Sains Data ITS</strong> — visualisasi langkah greedy interaktif,
-                jadwal berwarna siap export, dan benchmark 3 algoritma secara real-time.
+                Simulasi penjadwalan bebas bentrok (<em>Graph Coloring</em>) berbasis Kurikulum 2023–2028 S1 Sains Data ITS.
             </p>
             <div class="pill-row">
-                <span class="info-pill primary">📂 {html.escape(dataset_label)}</span>
-                <span class="info-pill">⚡ {html.escape(result['algorithm'])}</span>
-                <span class="info-pill">🏫 {html.escape(cap_badge)}</span>
-                <span class="info-pill valid">✓ {html.escape(valid_badge_text)}</span>
+                {''.join(pills_html)}
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
     k1, k2, k3, k4 = st.columns(4)
@@ -1387,14 +1410,26 @@ def main() -> None:
                     f"(**{min_slots} slot**, 0 bentrok), sedangkan {', '.join(higher_algos)} membutuhkan "
                     "lebih banyak slot karena sifat heuristik pengurutan statis. "
                     "Coba preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat "
-                    "keunggulan dramatis Welsh-Powell & DSatur atas Basic Greedy!"
+                    "perbedaan jumlah slot yang lebih kontras."
                 )
+                if st.session_state.get("active_preset_id") != "eas_padat" or st.session_state.get("data_source_mode") != "Dataset Preset":
+                    st.button(
+                        "🚀 Muat Preset Padat (16 MK) untuk Lihat Kontras",
+                        on_click=_handle_load_padat_preset,
+                        key="btn_jump_padat_alt",
+                    )
             else:
                 st.info(
                     f"Pada dataset saat ini, ketiga algoritma mencapai hasil sama efisien (**{min_slots} slot**, 0 bentrok). "
-                    "Coba pilih preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** di sidebar untuk melihat "
-                    "perbedaan kontras antara Basic Greedy (7 slot) vs Welsh-Powell & DSatur (4 slot)!"
+                    "Coba preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat "
+                    "perbedaan jumlah slot yang paling kontras antara Basic Greedy vs Welsh-Powell & DSatur."
                 )
+                if st.session_state.get("active_preset_id") != "eas_padat" or st.session_state.get("data_source_mode") != "Dataset Preset":
+                    st.button(
+                        "🚀 Muat Preset Padat (16 MK) untuk Lihat Kontras",
+                        on_click=_handle_load_padat_preset,
+                        key="btn_jump_padat",
+                    )
 
             bench_rows = []
             for r in comparison:
@@ -1469,67 +1504,72 @@ def main() -> None:
         )
 
         st.divider()
-        st.markdown("### 💻 Pseudocode & Kompleksitas 3 Algoritma Graph Coloring")
+        st.markdown("### ⚡ Ringkasan 3 Algoritma Graph Coloring")
+        algo_summary_df = pd.DataFrame(
+            [
+                {
+                    "Algoritma": "Basic Greedy (Wajib)",
+                    "Prinsip Kerja": "Mewarnai vertex sesuai urutan input memakai slot terkecil yang tidak bentrok.",
+                    "Kompleksitas": "O(V + E)",
+                    "Catatan Utama": "Paling cepat & sederhana, namun sensitif terhadap urutan input data.",
+                },
+                {
+                    "Algoritma": "Welsh-Powell",
+                    "Prinsip Kerja": "Mengurutkan vertex dari konflik (degree) tertinggi ke terendah sebelum greedy.",
+                    "Kompleksitas": "O(V log V + E)",
+                    "Catatan Utama": "Memprioritaskan mata kuliah berkonflik tinggi agar tidak terdesak di akhir.",
+                },
+                {
+                    "Algoritma": "DSatur",
+                    "Prinsip Kerja": "Memilih vertex dengan jumlah warna tetangga berbeda (saturasi) tertinggi secara dinamis.",
+                    "Kompleksitas": "O(V² + E)",
+                    "Catatan Utama": "Paling adaptif dan konsisten menghasilkan jumlah slot waktu minimal.",
+                },
+            ]
+        )
+        st.dataframe(algo_summary_df, hide_index=True, width="stretch")
 
-        p1, p2, p3 = st.columns(3)
-        with p1:
-            st.markdown("#### 1. Basic Greedy")
-            st.caption("Kompleksitas Waktu: `O(V + E)`")
-            st.code(
-                """ALGORITMA BasicGreedy(G, max_cap):
-  color = {}
-  slot_count = {}
-  UNTUK setiap vertex v sesuai urutan input:
-    forbidden = { color[u] | u ∈ tetangga(v) ∩ color }
-    c = 0
-    SELAMA c ∈ forbidden ATAU slot_count[c] >= max_cap:
-      c = c + 1
-    color[v] = c
-    slot_count[c] += 1
-  KEMBALIKAN color""",
-                language="text",
-            )
-            st.caption("Cepat dan sederhana, tetapi sangat sensitif terhadap urutan input data.")
-
-        with p2:
-            st.markdown("#### 2. Welsh-Powell")
-            st.caption("Kompleksitas Waktu: `O(V log V + E)`")
-            st.code(
-                """ALGORITMA WelshPowell(G, max_cap):
-  V_sorted = urutkan V berdasarkan degree(v) MENURUN
-  color = {}
-  slot_count = {}
-  UNTUK setiap vertex v di V_sorted:
-    forbidden = { color[u] | u ∈ tetangga(v) ∩ color }
-    c = 0
-    SELAMA c ∈ forbidden ATAU slot_count[c] >= max_cap:
-      c = c + 1
-    color[v] = c
-    slot_count[c] += 1
-  KEMBALIKAN color""",
-                language="text",
-            )
-            st.caption("Memprioritaskan kegiatan berkonflik paling tinggi agar tidak terdesak di akhir.")
-
-        with p3:
-            st.markdown("#### 3. DSatur (Degree of Saturation)")
-            st.caption("Kompleksitas Waktu: `O(V² + E)`")
-            st.code(
-                """ALGORITMA DSatur(G, max_cap):
-  uncolored = semua vertex V
-  color = {}
-  SELAMA uncolored tidak kosong:
-    pilih v ∈ uncolored dengan:
-      1. saturation(v) = |{warna tetangga v}| TERTINGGI
-      2. tie-breaker: degree(v) TERTINGGI
-    forbidden = { color[u] | u ∈ tetangga(v) ∩ color }
+        with st.expander("💻 Lihat Pseudocode Algoritma (Opsional)", expanded=False):
+            p1, p2, p3 = st.columns(3)
+            with p1:
+                st.markdown("**1. Basic Greedy** (`O(V + E)`)")
+                st.code(
+                    """ALGORITMA BasicGreedy(G, max_cap):
+  color = {}; slot_count = {}
+  UNTUK v sesuai urutan input:
+    forbidden = {color[u] | u ∈ tetangga(v)}
     c = warna terkecil ∉ forbidden & slot_count[c] < max_cap
-    color[v] = c
-    hapus v dari uncolored
+    color[v] = c; slot_count[c] += 1
   KEMBALIKAN color""",
-                language="text",
-            )
-            st.caption("Adaptif secara dinamis; sangat tangguh menghasilkan jumlah slot minimal.")
+                    language="text",
+                )
+            with p2:
+                st.markdown("**2. Welsh-Powell** (`O(V log V + E)`)")
+                st.code(
+                    """ALGORITMA WelshPowell(G, max_cap):
+  V_sorted = urutkan V berdasarkan degree(v) MENURUN
+  color = {}; slot_count = {}
+  UNTUK v di V_sorted:
+    forbidden = {color[u] | u ∈ tetangga(v)}
+    c = warna terkecil ∉ forbidden & slot_count[c] < max_cap
+    color[v] = c; slot_count[c] += 1
+  KEMBALIKAN color""",
+                    language="text",
+                )
+            with p3:
+                st.markdown("**3. DSatur** (`O(V² + E)`)")
+                st.code(
+                    """ALGORITMA DSatur(G, max_cap):
+  uncolored = semua vertex V; color = {}
+  SELAMA uncolored tidak kosong:
+    pilih v dengan saturation(v) tertinggi
+      (tie-breaker: degree(v) tertinggi)
+    c = warna terkecil ∉ {color[u] | u ∈ tetangga(v)}
+        dan slot_count[c] < max_cap
+    color[v] = c; hapus v dari uncolored
+  KEMBALIKAN color""",
+                    language="text",
+                )
 
         st.divider()
         st.markdown("### 📘 Panduan Singkat Penggunaan Dashboard")
@@ -1539,7 +1579,7 @@ def main() -> None:
             2. **Atur Algoritma & Batas Ruangan:** Pilih algoritma utama (*Basic Greedy*, *Welsh-Powell*, atau *DSatur*). Aktifkan toggle **Batas Kapasitas Ruangan** bila ingin membatasi jumlah kegiatan paralel per slot waktu.
             3. **Eksplorasi Simulasi (Tab 1):** Gunakan **Slider**, tombol **Prev / Next**, atau **Auto-Play** untuk mengamati keputusan greedy langkah demi langkah. Coba beralih antara mode **Plotly Interaktif** dan **PyVis Drag-and-Drop** dengan tata letak yang selaras.
             4. **Tinjau & Unduh Jadwal (Tab 2):** Lihat jadwal dalam bentuk **Grid Kalender** maupun **Tabel Terstruktur** dengan filter pencarian & hari yang tersinkronisasi otomatis, lalu unduh hasilnya dalam format **CSV** atau **Excel (`.xlsx`)** berwarna rapi.
-            5. **Bandingkan Performa (Tab 3):** Evaluasi efisiensi ketiga algoritma pada dataset aktif. Gunakan preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat perbandingan jumlah slot yang paling kontras (7 slot vs 4 slot).
+            5. **Bandingkan Performa (Tab 3):** Evaluasi efisiensi ketiga algoritma pada dataset aktif. Gunakan preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat perbandingan jumlah slot yang paling kontras.
             """
         )
 

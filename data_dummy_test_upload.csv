@@ -1,0 +1,12 @@
+Item,Kategori_Opsional,Konflik
+Analisis Regresi Terapan,Sem 4 · Wajib,Komputasi Statistika;Basis Data Lanjut;Machine Learning Dasar
+Komputasi Statistika,Sem 4 · Wajib,Analisis Regresi Terapan;Metode Numerik;Machine Learning Dasar;Visualisasi Data
+Basis Data Lanjut,Sem 4 · Wajib,Analisis Regresi Terapan;Rekayasa Perangkat Lunak;Big Data Analytics
+Machine Learning Dasar,Sem 4 · Wajib,Analisis Regresi Terapan;Komputasi Statistika;Big Data Analytics;Etika Data
+Metode Numerik,Sem 4 · Wajib,Komputasi Statistika;Optimasi Linear
+Visualisasi Data,Sem 4 · Pilihan,Komputasi Statistika;Rekayasa Perangkat Lunak;Big Data Analytics
+Rekayasa Perangkat Lunak,Sem 4 · Pilihan,Basis Data Lanjut;Visualisasi Data;Etika Data
+Big Data Analytics,Sem 4 · Pilihan,Basis Data Lanjut;Machine Learning Dasar;Visualisasi Data;Optimasi Linear
+Optimasi Linear,Sem 4 · Pilihan,Metode Numerik;Big Data Analytics
+Etika Data,Sem 4 · Umum,Machine Learning Dasar;Rekayasa Perangkat Lunak
+Seminar Karier Sains Data,Kegiatan Tambahan,

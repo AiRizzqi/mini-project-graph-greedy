@@ -5,11 +5,14 @@ Mini Project EAS — Matematika Diskrit (S1 Sains Data ITS)
 
 from __future__ import annotations
 
+import csv
 import html
+import io
 import json
 import random
 from typing import Any
 
+import networkx as nx
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
@@ -71,7 +74,7 @@ st.set_page_config(
 CUSTOM_CSS = """
 <style>
     .block-container {
-        padding-top: 1.0rem;
+        padding-top: 3.8rem;
         padding-bottom: 2.0rem;
         max-width: 1440px;
     }
@@ -80,34 +83,40 @@ CUSTOM_CSS = """
         background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%);
         border: 1px solid #DBEAFE;
         border-radius: 12px;
-        padding: 0.78rem 1.15rem;
-        margin-bottom: 0.75rem;
+        padding: 0.65rem 1.05rem;
+        margin-bottom: 0.65rem;
+    }
+    .hero-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem 0.75rem;
     }
     .hero-title {
-        font-size: 1.32rem;
+        font-size: 1.26rem;
         font-weight: 700;
         color: #0F172A;
-        margin: 0 0 0.18rem 0;
+        margin: 0;
         line-height: 1.25;
     }
     .hero-subtitle {
-        font-size: 0.86rem;
+        font-size: 0.84rem;
         color: #475569;
-        margin: 0;
+        margin: 0.2rem 0 0 0;
     }
     .pill-row {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.45rem;
-        margin-top: 0.68rem;
+        gap: 0.4rem;
     }
     .info-pill {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 600;
-        padding: 0.22rem 0.65rem;
+        padding: 0.18rem 0.6rem;
         border-radius: 999px;
         background: #FFFFFF;
         border: 1px solid #CBD5E1;
@@ -118,10 +127,27 @@ CUSTOM_CSS = """
         border-color: #93C5FD;
         color: #1E3A8A;
     }
-    .info-pill.valid {
-        background: #D1FAE5;
-        border-color: #6EE7B7;
-        color: #065F46;
+    .load-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.42rem;
+        margin: 0.35rem 0 0.75rem 0;
+    }
+    .load-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.22rem 0.62rem;
+        border-radius: 8px;
+        border: 1px solid transparent;
+    }
+    .load-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        display: inline-block;
     }
 
     /* Kartu KPI st.metric */
@@ -320,6 +346,35 @@ def cached_comparison(
 
 
 @st.cache_data(show_spinner=False)
+def cached_clique_number(items_json: str) -> int | None:
+    """Hitung Clique Number ω(G) sebagai batas bawah teoritis jumlah slot (untuk graf ≤ 40 vertex)."""
+    items = json.loads(items_json)
+    graph = build_conflict_graph(items)
+    n = graph.number_of_nodes()
+    if n == 0:
+        return 0
+    if n > 40:
+        return None
+    return max((len(clique) for clique in nx.find_cliques(graph)), default=0)
+
+
+def items_to_csv_bytes(items: list[dict[str, Any]]) -> bytes:
+    """Ekspor daftar kegiatan & konflik saat ini menjadi file CSV siap unggah ulang."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Item", "Kategori_Opsional", "Konflik"])
+    for it in items:
+        writer.writerow(
+            [
+                str(it.get("name", "")).strip(),
+                str(it.get("category", "Umum") or "Umum").strip(),
+                ";".join(str(c).strip() for c in it.get("conflicts", []) if str(c).strip()),
+            ]
+        )
+    return output.getvalue().encode("utf-8-sig")
+
+
+@st.cache_data(show_spinner=False)
 def cached_export_bytes(
     items_json: str,
     algo_key: str,
@@ -378,6 +433,8 @@ def init_session_state() -> None:
         st.session_state["sim_signature"] = ""
     if "auto_play" not in st.session_state:
         st.session_state["auto_play"] = False
+    if "autoplay_speed" not in st.session_state:
+        st.session_state["autoplay_speed"] = "Cepat (0,8 dtk)"
     if "schedule_days_sig" not in st.session_state:
         st.session_state["schedule_days_sig"] = ()
 
@@ -414,7 +471,7 @@ def _handle_add_manual_item() -> None:
     if not clean_name:
         st.session_state["manual_feedback"] = ("warning", "Nama kegiatan tidak boleh kosong.")
         return
-    if clean_name in existing_names:
+    if clean_name.lower() in {n.lower() for n in existing_names}:
         st.session_state["manual_feedback"] = ("warning", f"Kegiatan '{clean_name}' sudah ada di daftar.")
         return
 
@@ -587,6 +644,14 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                         on_click=_handle_shuffle_manual_items,
                         help="Mengacak urutan input membantu mengamati sensitivitas Basic Greedy terhadap urutan data.",
                     )
+                    st.download_button(
+                        label="⬇️ Simpan Data Manual ke CSV",
+                        data=items_to_csv_bytes(current_items),
+                        file_name="data_manual_jadwal.csv",
+                        mime="text/csv",
+                        width="stretch",
+                        key="btn_export_manual_csv",
+                    )
 
                 st.divider()
                 reload_preset = st.selectbox(
@@ -625,12 +690,16 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                         st.success(f"Berhasil memuat {len(parsed_items)} kegiatan dari `{uploaded.name}`.")
                         for w in warn_list:
                             st.warning(w)
+                else:
+                    # Reset data CSV lama saat pengguna menghapus file dari uploader (tombol ×)
+                    st.session_state["uploaded_items"] = None
+                    st.session_state["uploaded_filename"] = ""
+                    st.caption("Belum ada CSV diunggah — menggunakan preset default sementara.")
 
             if st.session_state["uploaded_items"]:
                 active_items = st.session_state["uploaded_items"]
                 dataset_label = f"CSV: {st.session_state['uploaded_filename']}"
             else:
-                st.info("Belum ada CSV diunggah. Menampilkan preset default sementara.")
                 active_items = get_preset_items(st.session_state["active_preset_id"])
                 dataset_label = f"Default ({PRESETS[st.session_state['active_preset_id']]['short_title']})"
 
@@ -809,17 +878,18 @@ def _render_simulation_body(
     total_steps = len(steps)
 
     if advance_tick and st.session_state.get("auto_play", False):
-        if int(st.session_state["sim_step"]) < total_steps:
-            next_val = int(st.session_state["sim_step"]) + 1
-            st.session_state["sim_step"] = next_val
-            st.session_state["sim_step_slider"] = next_val
-            if next_val >= total_steps:
-                # Selesai di langkah terakhir -> hentikan timer pada siklus berikutnya
+        if not st.session_state.pop("_skip_next_tick", False):
+            if int(st.session_state["sim_step"]) < total_steps:
+                next_val = int(st.session_state["sim_step"]) + 1
+                st.session_state["sim_step"] = next_val
+                st.session_state["sim_step_slider"] = next_val
+                if next_val >= total_steps:
+                    # Selesai di langkah terakhir -> hentikan timer pada siklus berikutnya
+                    st.session_state["auto_play"] = False
+                    st.rerun(scope="app")
+            else:
                 st.session_state["auto_play"] = False
                 st.rerun(scope="app")
-        else:
-            st.session_state["auto_play"] = False
-            st.rerun(scope="app")
 
     top_left, top_right = st.columns([2, 1])
     with top_left:
@@ -874,7 +944,13 @@ def _render_simulation_body(
                     sessions=sessions,
                     height="560px",
                 )
-                components.html(pyvis_html, height=580, scrolling=False)
+                if hasattr(st, "iframe"):
+                    st.iframe(pyvis_html, height=580)
+                else:
+                    components.html(pyvis_html, height=580, scrolling=False)
+                st.caption(
+                    "ℹ️ Saat mode PyVis aktif, menekan **Auto-Play** otomatis beralih ke mode Plotly Interaktif agar animasi bebas kedip."
+                )
 
     with col_ctrl:
         st.markdown("#### 🎛️ Kontrol Simulasi")
@@ -949,10 +1025,28 @@ def _render_simulation_body(
             if bool(st.session_state.get("auto_play", False)):
                 st.session_state["auto_play"] = False
             else:
+                if st.session_state.get("viz_mode_radio") != "Plotly Interaktif (Default)":
+                    st.session_state["viz_mode_radio"] = "Plotly Interaktif (Default)"
                 if int(st.session_state["sim_step"]) >= total_steps:
                     st.session_state["sim_step"] = 0
                     st.session_state["sim_step_slider"] = 0
                 st.session_state["auto_play"] = True
+                st.session_state["_skip_next_tick"] = True
+
+        def _on_speed_change() -> None:
+            st.session_state["_autoplay_speed_changed"] = True
+            st.session_state["_skip_next_tick"] = True
+
+        st.radio(
+            "Kecepatan Auto-Play",
+            options=["Cepat (0,8 dtk)", "Presentasi (1,8 dtk)"],
+            horizontal=True,
+            key="autoplay_speed",
+            on_change=_on_speed_change,
+        )
+        if st.session_state.pop("_autoplay_speed_changed", False) and st.session_state.get("auto_play", False):
+            st.session_state["_skip_next_tick"] = True
+            st.rerun(scope="app")
 
         is_playing = bool(st.session_state.get("auto_play", False))
         play_label = "⏹️ Hentikan Auto-Play" if is_playing else "▶️ Auto-Play Simulasi"
@@ -992,24 +1086,6 @@ def _render_simulation_body(
         else:
             st.info("Belum ada langkah simulasi.")
 
-    with st.expander("🧮 Representasi Matematis Graf (Adjacency Matrix & Degree Sequence)", expanded=False):
-        nodes = list(graph.nodes())
-        if nodes:
-            deg_seq = sorted((graph.degree(n) for n in nodes), reverse=True)
-            st.caption(
-                f"**Degree Sequence (menurun):** `{deg_seq}` · "
-                f"**Derajat Maksimum (Δ):** `{max(deg_seq)}` · "
-                f"**Rata-rata Derajat:** `{(sum(deg_seq) / len(deg_seq)):.2f}`"
-            )
-            adj_df = pd.DataFrame(
-                [[1 if graph.has_edge(u, v) else 0 for v in nodes] for u in nodes],
-                index=nodes,
-                columns=nodes,
-            )
-            st.dataframe(adj_df, width="stretch")
-        else:
-            st.info("Belum ada vertex pada graf.")
-
 
 @st.fragment
 def simulation_fragment_idle(
@@ -1025,7 +1101,7 @@ def simulation_fragment_idle(
 
 
 @st.fragment(run_every=0.8)
-def simulation_fragment_autoplay(
+def simulation_fragment_autoplay_fast(
     graph: Any,
     steps: list[dict[str, Any]],
     algo_name: str,
@@ -1033,7 +1109,20 @@ def simulation_fragment_autoplay(
     days: list[str],
     sessions: list[str],
 ) -> None:
-    """Fragment simulasi mode Auto-Play (hanya me-refresh kanvas graf & narasi tiap 0,8 detik)."""
+    """Fragment simulasi Auto-Play mode Cepat (0,8 detik per langkah)."""
+    _render_simulation_body(graph, steps, algo_name, pos, days, sessions, advance_tick=True)
+
+
+@st.fragment(run_every=1.8)
+def simulation_fragment_autoplay_present(
+    graph: Any,
+    steps: list[dict[str, Any]],
+    algo_name: str,
+    pos: dict[str, tuple[float, float]],
+    days: list[str],
+    sessions: list[str],
+) -> None:
+    """Fragment simulasi Auto-Play mode Presentasi (1,8 detik per langkah)."""
     _render_simulation_body(graph, steps, algo_name, pos, days, sessions, advance_tick=True)
 
 
@@ -1178,23 +1267,20 @@ def main() -> None:
     # -------------------------------------------------------------------------
     # HEADER & 4 KARTU KPI
     # -------------------------------------------------------------------------
-    pills_html = [
-        f'<span class="info-pill primary">📂 {html.escape(dataset_label)}</span>',
-        f'<span class="info-pill">⚡ {html.escape(result["algorithm"])}</span>',
-    ]
+    pills_html = [f'<span class="info-pill primary">📂 {html.escape(dataset_label)}</span>']
     if max_per_slot:
-        pills_html.append(f'<span class="info-pill">🏫 Batas Ruangan: Maks {max_per_slot}/slot</span>')
+        pills_html.append(f'<span class="info-pill">🏫 Maks {max_per_slot}/slot</span>')
 
     render_clean_html(
         f"""
         <div class="hero-banner">
-            <div class="hero-title">Sistem Penjadwalan Cerdas — Algoritma Graph Greedy</div>
-            <p class="hero-subtitle">
-                Simulasi penjadwalan bebas bentrok (<em>Graph Coloring</em>) berbasis Kurikulum 2023–2028 S1 Sains Data ITS.
-            </p>
-            <div class="pill-row">
-                {''.join(pills_html)}
+            <div class="hero-head">
+                <div class="hero-title">Sistem Penjadwalan Cerdas — Algoritma Graph Greedy</div>
+                <div class="pill-row">{''.join(pills_html)}</div>
             </div>
+            <p class="hero-subtitle">
+                Simulasi penjadwalan bebas bentrok (<em>Graph Coloring</em>) · Kurikulum 2023–2028 S1 Sains Data ITS.
+            </p>
         </div>
         """
     )
@@ -1240,14 +1326,24 @@ def main() -> None:
     # =========================================================================
     with tab1:
         if st.session_state.get("auto_play", False):
-            simulation_fragment_autoplay(
-                graph=graph,
-                steps=steps,
-                algo_name=result["algorithm"],
-                pos=pos,
-                days=days,
-                sessions=sessions,
-            )
+            if st.session_state.get("autoplay_speed") == "Presentasi (1,8 dtk)":
+                simulation_fragment_autoplay_present(
+                    graph=graph,
+                    steps=steps,
+                    algo_name=result["algorithm"],
+                    pos=pos,
+                    days=days,
+                    sessions=sessions,
+                )
+            else:
+                simulation_fragment_autoplay_fast(
+                    graph=graph,
+                    steps=steps,
+                    algo_name=result["algorithm"],
+                    pos=pos,
+                    days=days,
+                    sessions=sessions,
+                )
         else:
             simulation_fragment_idle(
                 graph=graph,
@@ -1262,6 +1358,15 @@ def main() -> None:
     # TAB 2: HASIL JADWAL & EXPORT
     # =========================================================================
     with tab2:
+        calendar_capacity = len(days) * len(sessions)
+        if metrics["num_colors"] > calendar_capacity:
+            st.warning(
+                f"Kebutuhan slot (**{metrics['num_colors']} slot**) melebihi kapasitas kalender saat ini "
+                f"(**{calendar_capacity} slot** = {len(days)} hari × {len(sessions)} sesi), sehingga sistem otomatis "
+                "menambahkan label `Hari ke-N`. Anda dapat menambah daftar hari atau sesi melalui expander "
+                "**Pengaturan Hari & Sesi Waktu** di sidebar."
+            )
+
         schedule_df = build_schedule_dataframe(
             graph=graph,
             coloring=result["coloring"],
@@ -1347,8 +1452,28 @@ def main() -> None:
         with exp_c3:
             st.caption(
                 f"Menampilkan **{len(filtered_df)}** dari **{len(schedule_df)}** kegiatan · "
-                "Warna slot pada Grid, Tabel, dan file Excel disinkronkan otomatis dengan warna node Graph."
+                "Tombol **Download CSV** & **Excel (.xlsx)** mengekspor **seluruh jadwal aktif** "
+                "(tidak terpotong oleh filter tampilan), dengan warna slot sinkron terhadap warna node Graph."
             )
+
+        # Ringkasan distribusi beban per slot (terutama membantu verifikasi batas kapasitas ruangan)
+        if metrics["slot_counts"]:
+            load_chips = []
+            for s_idx, cnt in metrics["slot_counts"].items():
+                s_info = get_slot_info(s_idx, days=days, sessions=sessions)
+                c_style = s_info["color"]
+                if max_per_slot:
+                    status_tag = f"{cnt}/{max_per_slot} (Penuh)" if cnt >= max_per_slot else f"{cnt}/{max_per_slot}"
+                else:
+                    status_tag = f"{cnt} kegiatan"
+                load_chips.append(
+                    f'<span class="load-chip" style="background:{c_style["bg"]}; color:{c_style["text"]}; '
+                    f'border-color:{hex_to_rgba(c_style["border"], 0.35)};">'
+                    f'<span class="load-dot" style="background:{c_style["fill"]};"></span>'
+                    f'Slot {s_idx + 1} ({html.escape(s_info["short_label"])}): {status_tag}'
+                    f"</span>"
+                )
+            render_clean_html(f'<div class="load-strip">{"".join(load_chips)}</div>')
 
         if available_days and not selected_days:
             st.info("Pilih minimal satu hari pada **Filter Hari** di atas untuk menampilkan jadwal.")
@@ -1395,20 +1520,26 @@ def main() -> None:
                 if r["metrics"]["num_colors"] > min_slots
             ]
 
-            # PERBAIKAN KESIMPULAN BENCHMARK: akurat di semua skenario (termasuk rapat_lab)
+            clique_num = cached_clique_number(items_json)
+
+            # PERBAIKAN KESIMPULAN BENCHMARK: akurat di semua skenario + bukti optimalitas ω(G)
+            opt_suffix = ""
+            if clique_num is not None and max_per_slot is None and min_slots == clique_num:
+                opt_suffix = f" Hasil ini terbukti **100% optimal secara teoritis** ($\\chi(G) = \\omega(G) = {clique_num}$)."
+
             if greedy_slots > min_slots:
                 saved = greedy_slots - min_slots
                 pct = (saved / greedy_slots) * 100.0
                 st.success(
                     f"**Hasil Benchmark:** {', '.join(best_algos)} menghasilkan jadwal paling ringkas "
                     f"(**{min_slots} slot**), menghemat **{saved} slot ({pct:.1f}%)** dibanding Basic Greedy "
-                    f"(**{greedy_slots} slot**) dengan **0 bentrok**!"
+                    f"(**{greedy_slots} slot**) dengan **0 bentrok**!{opt_suffix}"
                 )
             elif max_slots > min_slots:
                 st.info(
                     f"**Hasil Benchmark:** {', '.join(best_algos)} mencapai hasil paling efisien "
                     f"(**{min_slots} slot**, 0 bentrok), sedangkan {', '.join(higher_algos)} membutuhkan "
-                    "lebih banyak slot karena sifat heuristik pengurutan statis. "
+                    f"lebih banyak slot karena sifat heuristik pengurutan statis.{opt_suffix} "
                     "Coba preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat "
                     "perbedaan jumlah slot yang lebih kontras."
                 )
@@ -1420,7 +1551,7 @@ def main() -> None:
                     )
             else:
                 st.info(
-                    f"Pada dataset saat ini, ketiga algoritma mencapai hasil sama efisien (**{min_slots} slot**, 0 bentrok). "
+                    f"Pada dataset saat ini, ketiga algoritma mencapai hasil sama efisien (**{min_slots} slot**, 0 bentrok).{opt_suffix} "
                     "Coba preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat "
                     "perbedaan jumlah slot yang paling kontras antara Basic Greedy vs Welsh-Powell & DSatur."
                 )
@@ -1430,6 +1561,24 @@ def main() -> None:
                         on_click=_handle_load_padat_preset,
                         key="btn_jump_padat",
                     )
+
+            if clique_num is not None:
+                cap_lb = (
+                    (graph.number_of_nodes() + max_per_slot - 1) // max_per_slot
+                    if max_per_slot
+                    else 0
+                )
+                effective_lb = max(clique_num, cap_lb)
+                lb_note = (
+                    f"Batas bawah teoritis: **Clique Number $\\omega(G) = {clique_num}$ slot**"
+                    + (
+                        f" · Batas kapasitas ruangan: **$\\lceil {graph.number_of_nodes()}/{max_per_slot} \\rceil = {cap_lb}$ slot** "
+                        f"→ Minimum mutlak: **{effective_lb} slot**."
+                        if max_per_slot
+                        else f" (teorema $\\chi(G) \\ge \\omega(G)$ — mustahil kurang dari {clique_num} slot tanpa bentrok)."
+                    )
+                )
+                st.caption(f"📐 {lb_note}")
 
             bench_rows = []
             for r in comparison:
@@ -1503,6 +1652,24 @@ def main() -> None:
             f"Referensi dataset mata kuliah: [Kurikulum 2023–2028 Program Studi S1 Sains Data — Departemen Statistika ITS]({CURRICULUM_URL})."
         )
 
+        with st.expander("🧮 Representasi Matematis Graf Aktif (Adjacency Matrix & Degree Sequence)", expanded=False):
+            nodes = list(graph.nodes())
+            if nodes:
+                deg_seq = sorted((graph.degree(n) for n in nodes), reverse=True)
+                st.caption(
+                    f"**Degree Sequence (menurun):** `{deg_seq}` · "
+                    f"**Derajat Maksimum (Δ):** `{max(deg_seq)}` · "
+                    f"**Rata-rata Derajat:** `{(sum(deg_seq) / len(deg_seq)):.2f}`"
+                )
+                adj_df = pd.DataFrame(
+                    [[1 if graph.has_edge(u, v) else 0 for v in nodes] for u in nodes],
+                    index=nodes,
+                    columns=nodes,
+                )
+                st.dataframe(adj_df, width="stretch")
+            else:
+                st.info("Belum ada vertex pada graf.")
+
         st.divider()
         st.markdown("### ⚡ Ringkasan 3 Algoritma Graph Coloring")
         algo_summary_df = pd.DataFrame(
@@ -1529,57 +1696,15 @@ def main() -> None:
         )
         st.dataframe(algo_summary_df, hide_index=True, width="stretch")
 
-        with st.expander("💻 Lihat Pseudocode Algoritma (Opsional)", expanded=False):
-            p1, p2, p3 = st.columns(3)
-            with p1:
-                st.markdown("**1. Basic Greedy** (`O(V + E)`)")
-                st.code(
-                    """ALGORITMA BasicGreedy(G, max_cap):
-  color = {}; slot_count = {}
-  UNTUK v sesuai urutan input:
-    forbidden = {color[u] | u ∈ tetangga(v)}
-    c = warna terkecil ∉ forbidden & slot_count[c] < max_cap
-    color[v] = c; slot_count[c] += 1
-  KEMBALIKAN color""",
-                    language="text",
-                )
-            with p2:
-                st.markdown("**2. Welsh-Powell** (`O(V log V + E)`)")
-                st.code(
-                    """ALGORITMA WelshPowell(G, max_cap):
-  V_sorted = urutkan V berdasarkan degree(v) MENURUN
-  color = {}; slot_count = {}
-  UNTUK v di V_sorted:
-    forbidden = {color[u] | u ∈ tetangga(v)}
-    c = warna terkecil ∉ forbidden & slot_count[c] < max_cap
-    color[v] = c; slot_count[c] += 1
-  KEMBALIKAN color""",
-                    language="text",
-                )
-            with p3:
-                st.markdown("**3. DSatur** (`O(V² + E)`)")
-                st.code(
-                    """ALGORITMA DSatur(G, max_cap):
-  uncolored = semua vertex V; color = {}
-  SELAMA uncolored tidak kosong:
-    pilih v dengan saturation(v) tertinggi
-      (tie-breaker: degree(v) tertinggi)
-    c = warna terkecil ∉ {color[u] | u ∈ tetangga(v)}
-        dan slot_count[c] < max_cap
-    color[v] = c; hapus v dari uncolored
-  KEMBALIKAN color""",
-                    language="text",
-                )
-
         st.divider()
         st.markdown("### 📘 Panduan Singkat Penggunaan Dashboard")
         st.markdown(
             """
-            1. **Pilih atau Masukkan Data (Sidebar):** Mulai langsung dari 6 mata kuliah **Semester 3 S1 Sains Data ITS**, beralih ke preset 12 MK / 16 MK Gasal, ubah kegiatan di mode **Edit Manual** (termasuk **Acak Urutan Input**), atau unggah dataset sendiri melalui **Upload CSV**.
-            2. **Atur Algoritma & Batas Ruangan:** Pilih algoritma utama (*Basic Greedy*, *Welsh-Powell*, atau *DSatur*). Aktifkan toggle **Batas Kapasitas Ruangan** bila ingin membatasi jumlah kegiatan paralel per slot waktu.
-            3. **Eksplorasi Simulasi (Tab 1):** Gunakan **Slider**, tombol **Prev / Next**, atau **Auto-Play** untuk mengamati keputusan greedy langkah demi langkah. Coba beralih antara mode **Plotly Interaktif** dan **PyVis Drag-and-Drop** dengan tata letak yang selaras.
-            4. **Tinjau & Unduh Jadwal (Tab 2):** Lihat jadwal dalam bentuk **Grid Kalender** maupun **Tabel Terstruktur** dengan filter pencarian & hari yang tersinkronisasi otomatis, lalu unduh hasilnya dalam format **CSV** atau **Excel (`.xlsx`)** berwarna rapi.
-            5. **Bandingkan Performa (Tab 3):** Evaluasi efisiensi ketiga algoritma pada dataset aktif. Gunakan preset **Ujian EAS Gasal Sains Data ITS — Padat (16 MK)** untuk melihat perbandingan jumlah slot yang paling kontras.
+            1. **Pilih Data (Sidebar):** Gunakan 4 dataset preset Kurikulum S1 Sains Data ITS, ubah kegiatan di **Edit Manual**, atau unggah data lewat **Upload CSV**.
+            2. **Atur Algoritma & Kapasitas:** Pilih *Basic Greedy*, *Welsh-Powell*, atau *DSatur*, lalu aktifkan **Batas Kapasitas Ruangan** bila diperlukan.
+            3. **Simulasikan Graf (Tab 1):** Telusuri langkah pewarnaan via **Slider**, **Prev/Next**, atau **Auto-Play** pada mode Plotly maupun PyVis.
+            4. **Tinjau & Unduh Jadwal (Tab 2):** Saring tampilan **Grid Kalender** atau **Tabel Terstruktur**, lalu ekspor seluruh jadwal ke **CSV** atau **Excel (`.xlsx`)** berwarna.
+            5. **Bandingkan Algoritma (Tab 3):** Evaluasi efisiensi slot ketiga algoritma, terutama pada preset **Padat (16 MK)** untuk melihat kontras terbesar.
             """
         )
 

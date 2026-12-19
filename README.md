@@ -68,8 +68,9 @@ mini projek graph greedy/
    pip install -r requirements.txt
    ```
 
-3. **Jalankan unit test untuk memverifikasi algoritma:**
+3. **Jalankan unit test untuk memverifikasi algoritma** (pasang `pytest` terlebih dahulu karena sengaja tidak dimasukkan ke `requirements.txt` untuk deploy Streamlit Cloud):
    ```bash
+   pip install pytest
    pytest -v
    ```
 

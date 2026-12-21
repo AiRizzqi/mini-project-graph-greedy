@@ -104,7 +104,7 @@ def export_to_excel_bytes(
     meta = metadata or {}
 
     thin_side = Side(style="thin", color="CBD5E1")
-    header_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=Side(style="medium", color="1E3A8A"))
+    header_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=Side(style="medium", color="4338CA"))
     cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
 
     # ------------------------------------------------------------------
@@ -130,7 +130,7 @@ def export_to_excel_bytes(
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=n_cols)
     title_cell = ws.cell(row=1, column=1, value="HASIL PENJADWALAN CERDAS — GRAPH COLORING (GREEDY)")
     title_cell.font = Font(name="Calibri", size=14, bold=True, color="FFFFFF")
-    title_cell.fill = PatternFill(fill_type="solid", start_color="1E3A8A", end_color="1E3A8A")
+    title_cell.fill = PatternFill(fill_type="solid", start_color="4338CA", end_color="4338CA")
     title_cell.alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[1].height = 30
 
@@ -147,13 +147,13 @@ def export_to_excel_bytes(
         value=f"Dataset: {dataset_name}  |  Algoritma: {algo_name}  |  Total Slot: {total_slots}  |  Bentrok: {conflict_count}  |  Kapasitas: {cap_info}",
     )
     sub_cell.font = Font(name="Calibri", size=10, italic=True, color="1E293B")
-    sub_cell.fill = PatternFill(fill_type="solid", start_color="EFF6FF", end_color="EFF6FF")
+    sub_cell.fill = PatternFill(fill_type="solid", start_color="EEECFE", end_color="EEECFE")
     sub_cell.alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[2].height = 22
 
     # Baris Header Tabel (Row 4)
     header_row = 4
-    header_fill = PatternFill(fill_type="solid", start_color="2563EB", end_color="2563EB")
+    header_fill = PatternFill(fill_type="solid", start_color="5243F0", end_color="5243F0")
     header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
 
     for col_idx, col_name in enumerate(export_cols, start=1):
@@ -223,7 +223,7 @@ def export_to_excel_bytes(
         ws_cal.merge_cells(start_row=1, start_column=1, end_row=1, end_column=cal_cols)
         cal_title = ws_cal.cell(row=1, column=1, value="GRID KALENDER JADWAL (HARI × SESI)")
         cal_title.font = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
-        cal_title.fill = PatternFill(fill_type="solid", start_color="1E3A8A", end_color="1E3A8A")
+        cal_title.fill = PatternFill(fill_type="solid", start_color="4338CA", end_color="4338CA")
         cal_title.alignment = Alignment(horizontal="left", vertical="center", indent=1)
         ws_cal.row_dimensions[1].height = 28
 

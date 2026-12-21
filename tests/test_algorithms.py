@@ -310,3 +310,82 @@ def test_streamlit_app_regressions() -> None:
     assert not at.exception
     ms_edit = [m for m in at.sidebar.multiselect if (m.key or "").startswith("edit_confs_Matematika Diskrit_")][0]
     assert "Komputasi Statistik" in ms_edit.value
+
+
+def test_streamlit_ui_navigation_and_bugfixes() -> None:
+    """Verifikasi navigasi 4 halaman, penghentian Auto-Play via Prev/Reset, dan dataset kosong."""
+    from streamlit.testing.v1 import AppTest
+
+    app_path = str(Path(__file__).resolve().parents[1] / "app.py")
+    at = AppTest.from_file(app_path, default_timeout=15)
+    at.run()
+    assert not at.exception
+
+    # 1. Navigasi antar 4 halaman sidebar
+    for nav_key, expected_page in [
+        ("nav_schedule", "schedule"),
+        ("nav_compare", "compare"),
+        ("nav_guide", "guide"),
+        ("nav_dashboard", "dashboard"),
+    ]:
+        btn = [b for b in at.sidebar.button if b.key == nav_key][0]
+        btn.click().run()
+        assert not at.exception
+        assert at.session_state["active_page"] == expected_page
+
+    # 2. Menghentikan Auto-Play lewat tombol Reset dan Prev
+    [b for b in at.button if b.key == "btn_sim_autoplay"][0].click().run()
+    assert not at.exception
+    assert at.session_state["auto_play"] is True
+    [b for b in at.button if b.key == "btn_sim_reset"][0].click().run()
+    assert not at.exception
+    assert at.session_state["auto_play"] is False
+    assert at.session_state["sim_step"] == 0
+
+    [b for b in at.button if b.key == "btn_sim_next"][0].click().run()
+    assert not at.exception
+    assert at.session_state["sim_step"] == 1
+    [b for b in at.button if b.key == "btn_sim_autoplay"][0].click().run()
+    assert not at.exception
+    assert at.session_state["auto_play"] is True
+    [b for b in at.button if b.key == "btn_sim_prev"][0].click().run()
+    assert not at.exception
+    assert at.session_state["auto_play"] is False
+    assert at.session_state["sim_step"] == 0
+
+    # 3. Dataset manual kosong (0 kegiatan) tidak crash di keempat halaman
+    at.sidebar.radio[0].set_value("Edit Manual").run()
+    at.session_state["manual_items"] = []
+    at.run()
+    assert not at.exception
+    for nav_key in ["nav_schedule", "nav_compare", "nav_guide", "nav_dashboard"]:
+        [b for b in at.sidebar.button if b.key == nav_key][0].click().run()
+        assert not at.exception
+
+    # 4. Minimize & expand sidebar mempertahankan state aktif dan aman di semua halaman
+    at = AppTest.from_file(app_path, default_timeout=15)
+    at.run()
+    assert at.session_state["sidebar_minimized"] is False
+    [b for b in at.sidebar.button if b.key == "btn_sidebar_toggle"][0].click().run()
+    assert not at.exception
+    assert at.session_state["sidebar_minimized"] is True
+    assert at.session_state["active_preset_id"] == "eas_kecil"
+    for nav_key in ["nav_schedule", "nav_compare", "nav_guide", "nav_dashboard"]:
+        [b for b in at.sidebar.button if b.key == nav_key][0].click().run()
+        assert not at.exception
+        assert at.session_state["sidebar_minimized"] is True
+
+    # Tombol pengaturan di mini-rail memperluas sidebar kembali
+    [b for b in at.sidebar.button if b.key == "btn_sidebar_open_cfg"][0].click().run()
+    assert not at.exception
+    assert at.session_state["sidebar_minimized"] is False
+
+    # 5. Toggle Grid Kalender <-> Tabel pada halaman Jadwal & Export
+    [b for b in at.sidebar.button if b.key == "nav_schedule"][0].click().run()
+    assert not at.exception
+    sched_radio = [r for r in at.radio if r.key == "schedule_view_type"][0]
+    sched_radio.set_value("Tabel").run()
+    assert not at.exception
+    sched_radio = [r for r in at.radio if r.key == "schedule_view_type"][0]
+    sched_radio.set_value("Grid Kalender").run()
+    assert not at.exception

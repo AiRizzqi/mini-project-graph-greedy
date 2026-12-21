@@ -10,8 +10,8 @@ from typing import Any
 
 # Palet 14 warna kontras tinggi untuk Visual Linking (Graph, Tabel, Kalender, Excel)
 COLOR_PALETTE: list[dict[str, str]] = [
-    {"name": "Biru Indigo", "fill": "#2563EB", "bg": "#DBEAFE", "border": "#1D4ED8", "text": "#1E3A8A"},
-    {"name": "Hijau Emerald", "fill": "#059669", "bg": "#D1FAE5", "border": "#047857", "text": "#065F46"},
+    {"name": "Royal Indigo", "fill": "#5243F0", "bg": "#EEECFE", "border": "#4338CA", "text": "#3730A3"},
+    {"name": "Hijau Emerald", "fill": "#22A85A", "bg": "#DCFCE7", "border": "#15803D", "text": "#166534"},
     {"name": "Oranye Amber", "fill": "#D97706", "bg": "#FEF3C7", "border": "#B45309", "text": "#92400E"},
     {"name": "Merah Rose", "fill": "#E11D48", "bg": "#FFE4E6", "border": "#BE123C", "text": "#9F1239"},
     {"name": "Ungu Violet", "fill": "#7C3AED", "bg": "#EDE9FE", "border": "#6D28D9", "text": "#5B21B6"},

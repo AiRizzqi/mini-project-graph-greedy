@@ -89,7 +89,7 @@ def create_plotly_graph(
         fig.update_layout(
             height=height,
             paper_bgcolor="#FFFFFF",
-            plot_bgcolor="#F8FAFC",
+            plot_bgcolor="#FAFBFD",
             xaxis=dict(visible=False),
             yaxis=dict(visible=False),
         )
@@ -140,7 +140,7 @@ def create_plotly_graph(
 
     # Layer 1: Edge biasa (lebih halus pada graf padat agar tidak menutupi node)
     normal_width = 1.25 if graph.number_of_edges() > 35 else 1.65
-    normal_color = "rgba(148, 163, 184, 0.42)" if graph.number_of_edges() > 35 else "#CBD5E1"
+    normal_color = "rgba(148, 163, 184, 0.36)" if graph.number_of_edges() > 35 else "#D8DCE8"
     if normal_edge_x:
         traces.append(
             go.Scatter(
@@ -190,8 +190,8 @@ def create_plotly_graph(
                 mode="markers",
                 marker=dict(
                     size=56,
-                    color="rgba(15, 23, 42, 0.12)",
-                    line=dict(width=2.5, color="#0F172A"),
+                    color="rgba(82, 67, 240, 0.16)",
+                    line=dict(width=2.5, color="#5243F0"),
                 ),
                 hoverinfo="skip",
                 showlegend=False,
@@ -243,7 +243,7 @@ def create_plotly_graph(
 
         if is_current:
             size = 42
-            border_color = "#0F172A"
+            border_color = "#141726"
             border_width = 4.5
             status_text = "Sedang diproses pada langkah aktif"
         elif is_conflict_neighbor:
@@ -254,7 +254,7 @@ def create_plotly_graph(
         elif color_idx is not None:
             size = 32
             border_color = "#FFFFFF"
-            border_width = 2.5
+            border_width = 2.8
             status_text = "Sudah terjadwal"
         else:
             size = 29
@@ -288,13 +288,13 @@ def create_plotly_graph(
             mode="markers+text",
             text=node_badge_nums,
             textposition="middle center",
-            textfont=dict(size=12, color=node_badge_font_colors, family="Inter, Segoe UI, sans-serif"),
+            textfont=dict(size=12, color=node_badge_font_colors, family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
             hovertext=node_hovers,
             hoverinfo="text",
             hoverlabel=dict(
-                bgcolor="#0F172A",
-                bordercolor="#2563EB",
-                font=dict(size=12, color="#FFFFFF", family="Inter, Segoe UI, sans-serif"),
+                bgcolor="#141726",
+                bordercolor="#5243F0",
+                font=dict(size=12, color="#FFFFFF", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
                 align="left",
             ),
             marker=dict(
@@ -312,16 +312,20 @@ def create_plotly_graph(
     ys = [p[1] for p in layout_pos.values()]
     x_span = max(xs) - min(xs) if len(xs) > 1 else 2.0
     y_span = max(ys) - min(ys) if len(ys) > 1 else 2.0
-    label_y_offset = max(0.09, y_span * 0.055)
+    label_y_offset = max(0.145, y_span * 0.095)
 
+    label_y_values = [
+        y - (label_y_offset * 1.65 if node == current_node else label_y_offset)
+        for node, y in zip(graph.nodes(), node_y)
+    ]
     traces.append(
         go.Scatter(
             x=node_x,
-            y=[y - label_y_offset for y in node_y],
+            y=label_y_values,
             mode="text",
             text=node_labels,
             textposition="bottom center",
-            textfont=dict(size=10.5, color="#0F172A", family="Inter, Segoe UI, sans-serif"),
+            textfont=dict(size=10.5, color="#141726", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
             hoverinfo="skip",
             showlegend=False,
         )
@@ -359,16 +363,17 @@ def create_plotly_graph(
             )
         )
 
-    x_pad = max(0.32, x_span * 0.22)
-    y_pad_top = max(0.24, y_span * 0.16)
-    y_pad_bottom = max(0.42, y_span * 0.28)
+    n_nodes = graph.number_of_nodes()
+    x_pad = max(0.55, x_span * 0.24) if n_nodes <= 2 else max(0.32, x_span * 0.22)
+    y_pad_top = max(0.38, y_span * 0.18) if n_nodes <= 2 else max(0.24, y_span * 0.16)
+    y_pad_bottom = max(0.55, y_span * 0.34) if n_nodes <= 2 else max(0.50, y_span * 0.34)
 
     fig = go.Figure(data=traces)
     fig.update_layout(
         height=height,
         margin=dict(l=12, r=12, t=18, b=16),
         paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#F8FAFC",
+        plot_bgcolor="#FAFBFD",
         hovermode="closest",
         dragmode="pan",
         xaxis=dict(
@@ -389,9 +394,9 @@ def create_plotly_graph(
             y=-0.02,
             xanchor="center",
             x=0.5,
-            font=dict(size=11, color="#334155"),
-            bgcolor="rgba(255,255,255,0.92)",
-            bordercolor="#E2E8F0",
+            font=dict(size=11, color="#4B5563", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
+            bgcolor="rgba(255,255,255,0.94)",
+            bordercolor="#EEF0F6",
             borderwidth=1,
             itemsizing="constant",
         ),
@@ -412,8 +417,8 @@ def create_pyvis_html(
     net = Network(
         height=height,
         width="100%",
-        bgcolor="#F8FAFC",
-        font_color="#0F172A",
+        bgcolor="#FAFBFD",
+        font_color="#141726",
         cdn_resources="in_line",
         directed=False,
     )
@@ -484,7 +489,7 @@ def create_pyvis_html(
                 "hover": {"background": fill_hex, "border": "#0F172A"},
             },
             "borderWidth": border_width,
-            "font": {"size": 12, "color": "#0F172A", "face": "Inter, Segoe UI, sans-serif"},
+            "font": {"size": 12, "color": "#141726", "face": "Plus Jakarta Sans, Inter, Segoe UI, sans-serif"},
         }
         if node in layout_pos:
             px, py = layout_pos[node]
@@ -533,7 +538,7 @@ def create_pyvis_html(
     html_str = net.generate_html()
     html_str = html_str.replace(
         "border: 1px solid lightgray;",
-        "border: 1px solid #E2E8F0; border-radius: 10px;",
+        "border: 1px solid #EEF0F6; border-radius: 14px;",
     )
     return html_str
 
@@ -551,7 +556,7 @@ def create_comparison_chart(
 
     min_slots = min(slot_counts) if slot_counts else 0
     bar_colors = [
-        "#059669" if count == min_slots else ("#2563EB" if idx > 0 else "#64748B")
+        "#28B463" if count == min_slots else ("#5243F0" if idx > 0 else "#94A3B8")
         for idx, count in enumerate(slot_counts)
     ]
 
@@ -573,11 +578,11 @@ def create_comparison_chart(
                 y=slot_counts,
                 text=[f"{c} Slot" for c in slot_counts],
                 textposition="outside",
-                textfont=dict(size=13, color="#0F172A", family="Inter, Segoe UI, sans-serif"),
+                textfont=dict(size=13, color="#141726", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
                 marker=dict(
                     color=bar_colors,
                     line=dict(color="#FFFFFF", width=1.5),
-                    cornerradius=8,
+                    cornerradius=12,
                 ),
                 hovertext=hover_texts,
                 hoverinfo="text",
@@ -589,26 +594,26 @@ def create_comparison_chart(
     max_y = max(slot_counts) if slot_counts else 1
     fig.update_layout(
         title=dict(
-            text="Perbandingan Jumlah Slot Waktu Dibutuhkan (Lebih Sedikit = Lebih Efisien)",
-            font=dict(size=15, color="#0F172A", family="Inter, Segoe UI, sans-serif"),
+            text="Jumlah Slot Waktu per Algoritma",
+            font=dict(size=15, color="#141726", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
             x=0.0,
         ),
         height=height,
         margin=dict(l=20, r=20, t=54, b=36),
         paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#F8FAFC",
+        plot_bgcolor="#FAFBFD",
         yaxis=dict(
             title="Jumlah Slot Waktu (Warna Digunakan)",
             dtick=1,
             range=[0, max_y + 1.4],
-            gridcolor="#E2E8F0",
-            zerolinecolor="#CBD5E1",
-            title_font=dict(size=12, color="#334155"),
-            tickfont=dict(size=12, color="#475569"),
+            gridcolor="#EEF0F6",
+            zerolinecolor="#DDE2EC",
+            title_font=dict(size=12, color="#4B5563", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
+            tickfont=dict(size=12, color="#8B92A5", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
         ),
         xaxis=dict(
             title="",
-            tickfont=dict(size=13, color="#0F172A"),
+            tickfont=dict(size=13, color="#141726", family="Plus Jakarta Sans, Inter, Segoe UI, sans-serif"),
         ),
         showlegend=False,
     )

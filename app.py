@@ -49,14 +49,18 @@ from src.visualizer import (
 )
 
 # =============================================================================
-# KONFIGURASI IDENTITAS MAHASISWA / PROYEK (Ubah di sini)
+# KONFIGURASI IDENTITAS TIM / PROYEK (Ubah di sini)
 # =============================================================================
 PROJECT_IDENTITY: dict[str, str] = {
-    "nama": "Bahrur Rizqi",
-    "nrp": "5052251029",
     "mata_kuliah": "Matematika Diskrit (Mini Project EAS)",
     "prodi": "S1 Sains Data — ITS",
 }
+
+TEAM_MEMBERS: list[dict[str, str]] = [
+    {"nama": "Bahrur Rizqi", "nrp": "5052251029"},
+    {"nama": "Ihsan Dhafinsyah", "nrp": "5052251024"},
+    {"nama": "Evan Rakadani", "nrp": "5052251016"},
+]
 
 CURRICULUM_URL = (
     "https://www.its.ac.id/statistika/akademik/program-studi/s1-sains-data/kurikulum-2023-2028/"
@@ -405,43 +409,62 @@ CUSTOM_CSS = f"""
         border-color: #EEF0F6 !important;
     }}
 
-    .fx-profile-card {{
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
+    .fx-team-card {{
         background: #FAFBFD;
         border: 1px solid #EEF0F6;
         border-radius: 14px;
-        padding: 0.56rem 0.72rem;
+        padding: 0.58rem 0.68rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
     }}
-    .fx-profile-card.mini {{
-        justify-content: center;
-        background: transparent;
-        border: none;
-        padding: 0.25rem 0;
+    .fx-team-title {{
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #8B92A5;
+        margin-bottom: 0.05rem;
     }}
-    .fx-profile-avatar {{
-        width: 34px;
-        height: 34px;
+    .fx-team-row {{
+        display: flex;
+        align-items: center;
+        gap: 0.52rem;
+    }}
+    .fx-team-avatar {{
+        width: 26px;
+        height: 26px;
         border-radius: 999px;
-        background: linear-gradient(135deg, #5B4BFF 0%, #7C6FFF 100%);
         color: #FFFFFF;
         font-weight: 700;
-        font-size: 0.76rem;
+        font-size: 0.66rem;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }}
-    .fx-profile-meta {{
-        font-size: 0.72rem;
+    .fx-team-meta {{
+        font-size: 0.7rem;
         color: #8B92A5;
-        line-height: 1.28;
+        line-height: 1.22;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }}
-    .fx-profile-meta strong {{
+    .fx-team-meta strong {{
         color: #141726;
-        font-size: 0.8rem;
+        font-size: 0.77rem;
         display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }}
+    .fx-team-mini-stack {{
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.28rem;
+        padding: 0.25rem 0;
     }}
 
     /* ==================== TOP UTILITY BAR ==================== */
@@ -504,23 +527,16 @@ CUSTOM_CSS = f"""
     .fx-balance-label {{ font-size: 0.68rem; font-weight: 600; color: #8B92A5; }}
     .fx-balance-value {{ font-size: 0.89rem; font-weight: 800; color: #5243F0; font-variant-numeric: tabular-nums; }}
     .fx-balance-value.error {{ color: #EF4444; }}
-    .fx-user-chip {{ display: flex; align-items: center; gap: 0.5rem; }}
-    .fx-user-avatar {{
-        width: 35px;
-        height: 35px;
+    .fx-prodi-pill {{
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #4B5563;
+        background: #F4F5FA;
+        border: 1px solid #E6E8F0;
         border-radius: 999px;
-        background: linear-gradient(135deg, #F59E0B 0%, #EA580C 100%);
-        color: #FFFFFF;
-        font-weight: 800;
-        font-size: 0.76rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        box-shadow: 0 3px 10px rgba(234, 88, 12, 0.25);
+        padding: 0.34rem 0.78rem;
+        white-space: nowrap;
     }}
-    .fx-user-greeting {{ font-size: 0.86rem; font-weight: 600; color: #4B5563; white-space: nowrap; }}
-    .fx-user-greeting strong {{ color: #141726; font-weight: 800; }}
 
     /* ==================== PAGE HEADER ROW ==================== */
     .fx-page-header {{
@@ -1541,26 +1557,43 @@ def render_sidebar() -> tuple[list[dict[str, Any]], str, str, int | None, list[s
                 )
 
         days, sessions = parse_days_and_sessions()
-        initials = _get_initials(PROJECT_IDENTITY["nama"])
+        avatar_bgs = [
+            "linear-gradient(135deg, #5B4BFF 0%, #7C6FFF 100%)",
+            "linear-gradient(135deg, #10B981 0%, #059669 100%)",
+            "linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)",
+        ]
 
         st.divider()
         if is_mini:
-            render_html_block(
-                f'<div class="fx-profile-card mini" title="{html.escape(PROJECT_IDENTITY["nama"])} · {html.escape(PROJECT_IDENTITY["nrp"])}">'
-                f'<div class="fx-profile-avatar">{html.escape(initials)}</div>'
-                f'</div>'
-            )
+            mini_items = []
+            for idx, member in enumerate(TEAM_MEMBERS):
+                m_init = _get_initials(member["nama"])
+                bg = avatar_bgs[idx % len(avatar_bgs)]
+                mini_items.append(
+                    f'<div class="fx-team-avatar" style="background:{bg};" '
+                    f'title="{html.escape(member["nama"])} · {html.escape(member["nrp"])}">'
+                    f'{html.escape(m_init)}</div>'
+                )
+            render_html_block(f'<div class="fx-team-mini-stack">{"".join(mini_items)}</div>')
         else:
+            team_rows = []
+            for idx, member in enumerate(TEAM_MEMBERS):
+                m_init = _get_initials(member["nama"])
+                bg = avatar_bgs[idx % len(avatar_bgs)]
+                team_rows.append(
+                    '<div class="fx-team-row">'
+                    f'<div class="fx-team-avatar" style="background:{bg};">{html.escape(m_init)}</div>'
+                    '<div class="fx-team-meta">'
+                    f'<strong>{html.escape(member["nama"])}</strong>'
+                    f'{html.escape(member["nrp"])}'
+                    '</div>'
+                    '</div>'
+                )
             render_html_block(
-                f"""
-                <div class="fx-profile-card">
-                    <div class="fx-profile-avatar">{html.escape(initials)}</div>
-                    <div class="fx-profile-meta">
-                        <strong>{html.escape(PROJECT_IDENTITY['nama'])}</strong>
-                        {html.escape(PROJECT_IDENTITY['nrp'])}
-                    </div>
-                </div>
-                """
+                f'<div class="fx-team-card">'
+                f'<div class="fx-team-title">Tim Penyusun ({len(TEAM_MEMBERS)} Anggota)</div>'
+                f'{"".join(team_rows)}'
+                f'</div>'
             )
 
     return active_items, dataset_label, selected_algo, max_per_slot, days, sessions
@@ -2533,8 +2566,6 @@ def main() -> None:
     is_optimal = clique_num is not None and max_per_slot is None and metrics["num_colors"] == clique_num and metrics["num_colors"] > 0
 
     # Top Utility Bar
-    first_name = PROJECT_IDENTITY["nama"].strip().split()[0] if PROJECT_IDENTITY["nama"].strip() else "User"
-    initials = _get_initials(PROJECT_IDENTITY["nama"])
     status_value = "0 Bentrok" if metrics["is_valid"] else f"{metrics['conflict_count']} Bentrok"
     status_cls = "" if metrics["is_valid"] else " error"
 
@@ -2558,10 +2589,7 @@ def main() -> None:
                     <div class="fx-balance-label">Status</div>
                     <div class="fx-balance-value{status_cls}">{html.escape(status_value)}</div>
                 </div>
-                <div class="fx-user-chip">
-                    <div class="fx-user-avatar">{html.escape(initials)}</div>
-                    <span class="fx-user-greeting">Hi, <strong>{html.escape(first_name)}</strong></span>
-                </div>
+                <div class="fx-prodi-pill">{html.escape(PROJECT_IDENTITY['prodi'])}</div>
             </div>
             """
         )

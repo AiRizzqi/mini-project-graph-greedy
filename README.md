@@ -1,6 +1,18 @@
 # Sistem Penjadwalan Cerdas Berbasis Algoritma Graph Greedy
 
-Aplikasi web interaktif berbasis **Streamlit** untuk Mini Project EAS **Matematika Diskrit** dengan studi kasus **Penjadwalan Bebas Konflik menggunakan Graph Coloring (Algoritma Greedy)**.
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://graph-greedy.streamlit.app/)
+
+🔗 **Demo Live:** [https://graph-greedy.streamlit.app/](https://graph-greedy.streamlit.app/)
+
+Aplikasi web interaktif berbasis **Streamlit** untuk Mini Project EAS **Matematika Diskrit** (S1 Sains Data — ITS) dengan studi kasus **Penjadwalan Bebas Konflik menggunakan Graph Coloring (Algoritma Greedy)**.
+
+### Tim Penyusun
+
+| Nama | NRP |
+| :--- | :--- |
+| Bahrur Rizqi | `5052251029` |
+| Ihsan Dhafinsyah | `5052251024` |
+| Evan Rakadani | `5052251016` |
 
 ---
 
@@ -80,7 +92,7 @@ mini projek graph greedy/
    ```
    Buka URL lokal yang tampil di terminal (biasanya `http://localhost:8501`).
 
-> **Catatan Identitas Mahasiswa:** Anda dapat mengganti `Nama`, `NRP`, `Mata Kuliah`, dan `Prodi` langsung pada variabel `PROJECT_IDENTITY` di bagian atas file `app.py`.
+> **Catatan Identitas Tim:** Anda dapat mengubah `Mata Kuliah` dan `Prodi` pada variabel `PROJECT_IDENTITY`, serta daftar anggota pada `TEAM_MEMBERS` di bagian atas file `app.py`.
 
 ---
 
